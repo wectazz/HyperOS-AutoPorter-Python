@@ -418,6 +418,8 @@
     <bool name="support_audio_share">true</bool>
     <!-- whether support new UI for audio share-->
     <string name="support_audio_share_ui">duchamp</string>
+    <!-- whether disable lea compatibility-->
+    <bool name="disable_lea_compatibility">true</bool>
     <!-- 2DFA support -->
     <integer name="ifaa_2dfa_support">0</integer>
     <!-- whether support hangup while screen turnning off -->
@@ -559,6 +561,12 @@
     <bool name="support_cloud_dim">true</bool>
     <!-- open low power mode decrease brightness feature -->
     <bool name="support_low_power_mode_decrease_brightness">true</bool>
+    <!-- Whether support limit QRCode brightness -->
+    <bool name="support_limit_QRCode_brightness">true</bool>
+    <!--  whether support night wakeup mode  -->
+    <bool name="support_night_wakeup_mode">true</bool>
+    <!--  whether support night wakeup mode setting  -->
+    <bool name="support_night_wakeup_mode_setting">true</bool>
     <!-- Whether support backlight animation when manually slidle the brightness bar -->
     <bool name="support_manual_dimming">true</bool>
     <!-- Whether support HDR version brighten to HBM -->
@@ -571,6 +579,8 @@
     <bool name="support_gallery_hdr">true</bool>
     <!-- whether support video box cinema adapt color enhance -->
     <bool name="support_videobox_cinema_adapt_ce">true</bool>
+    <!--whether support travel_comfort in setting (false by default)-->
+    <bool name="support_travel_comfort_solution">true</bool>
 
     <string-array name="dynamic_partition_list">
         <item>/system</item>
