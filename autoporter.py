@@ -122,7 +122,7 @@ def fetch_template_release(device: str, variant: str) -> Path:
 # Download URLs
 STOCK_URL_DUCHAMP = (
     "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/"
-    "OS3.0.10.0.WNLMIXM/duchamp_global-ota_full-OS3.0.10.0.WNLMIXM-user-16.0-91604fa25b.zip"
+    "OS4.0.1.0.XNLCNXM/duchamp-ota_full-OS4.0.1.0.XNLCNXM-user-17.0-615c5c10a4.zip"
 )
 PORT_URL = (
     "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/"
@@ -2475,6 +2475,8 @@ DEBLOAT_HOS4: List[str] = [
     "product/data-app/MIGalleryLockscreen",
     "product/data-app/MIpay",
     "product/data-app/MIService",
+    "product/data-app/MiRadio",
+    "product/data-app/MIUIBestPhotos",
     "product/data-app/MiShop",
     "product/data-app/MIUIDuokanReader",
     "product/data-app/MIUIEmail",
