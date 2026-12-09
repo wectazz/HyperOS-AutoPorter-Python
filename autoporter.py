@@ -432,39 +432,6 @@ PRODUCT_TELEPHONY_OVERLAY = "product/overlay/MiuiTelephonyResCustOverlay.apk"
 # everything else is fixed.
 DEVICE_FEATURES_XML = "product/etc/device_features/duchamp.xml"
 
-# Vibrator fix for hos3->hos4 ports (step 4c6 on the stock tree + services.jar
-# rule below, port mode only): duchamp's vibrator HAL/service is published
-# as /vibratorfeature, the hos4 tree expects /default.
-VIBRATOR_XML = ("odm/etc/vintf/manifest/"
-                "vendor.xiaomi.hardware.vibratorfeature.service.xml")
-VIBRATOR_XML_OLD = "/vibratorfeature"
-VIBRATOR_XML_NEW = "/default"
-VIBRATOR_BIN = "odm/bin/hw/vendor.xiaomi.hardware.vibratorfeature.service"
-VIBRATOR_BIN_OLD = b"/vibratorfeature\x00"
-VIBRATOR_BIN_NEW = b"/default\x00"
-# Smali sequence replacement in VibratorManagerServiceStub$Holder (port mode
-# services.jar): MiuiStubUtil.getImpl lookup -> direct instantiation.
-# NOTE: exact baksmali formatting — the vendored baksmali separates every
-# instruction with a blank line, so multi-line blocks must include them;
-# unmatched files only warn.
-VIBRATOR_SMALI_OLD = (
-    "    const-class v0, Lcom/android/server/vibrator/VibratorManagerServiceStub;\n"
-    "\n"
-    "    invoke-static {v0}, Lcom/miui/base/MiuiStubUtil;->getImpl(Ljava/lang/Class;)Ljava/lang/Object;\n"
-    "\n"
-    "    move-result-object v0\n"
-    "\n"
-    "    check-cast v0, Lcom/android/server/vibrator/VibratorManagerServiceStub;\n"
-)
-VIBRATOR_SMALI_NEW = (
-    "    new-instance v0, Lcom/android/server/vibrator/VibratorManagerServiceStub;\n"
-    "\n"
-    "    invoke-direct {v0}, Lcom/android/server/vibrator/VibratorManagerServiceStub;-><init>()V\n"
-)
-SERVICES_VIBRATOR_REPLACE_PATCHES = [
-    (["VibratorManagerServiceStub$Holder.smali"],
-     VIBRATOR_SMALI_OLD, VIBRATOR_SMALI_NEW),
-]
 # Long-press-power Gemini: the ROM's VoiceInteractionManagerService clears
 # Settings.Secure.voice_interaction_service during boot
 # (initForUserNoTracing -> setCurInteractor(null) writes "") because
@@ -504,7 +471,7 @@ GBOARD_PKG_DOTTED = "com.google.android.inputmethod.latin"
 BAIDU_PKG_SLASHED = "com/baidu/input_mi"
 GBOARD_PKG_SLASHED = "com/google/android/inputmethod/latin"
 # Force-enable IME bottom support: const/4 v0, 0x1 right after the getInt
-# move-result (same blank-line formatting note as the vibrator blocks).
+# move-result (same blank-line formatting note as the blocks below).
 FUNCTION_SELECT_OLD = (
     "    invoke-static {v0, v1}, Landroid/os/SystemProperties;->getInt(Ljava/lang/String;I)I\n"
     "\n"
@@ -518,7 +485,7 @@ FUNCTION_SELECT_NEW = (
 )
 # DRM broadcast removal in ActivityManagerServiceImpl (always, both modes):
 # the 4-line DrmBroadcast sequence is deleted outright (replaced with "").
-# Same blank-line-exact block style as the vibrator/function-select rules.
+# Same blank-line-exact block style as the function-select rules.
 DRM_BROADCAST_OLD = (
     "    iget-object v4, p0, Lcom/android/server/am/ActivityManagerServiceImpl;->mContext:Landroid/content/Context;\n"
     "\n"
@@ -1807,8 +1774,7 @@ def signature_patch_lists(dsv: str) -> tuple:
     methods). With "yes" the DSV_* constants, with "no" empty lists.
     Functional smali fixes are NOT here and always apply: secure-flag bypass
     (SERVICES_START_PATCHES, MIUI_SERVICES_START_PATCHES, SERVICES_NEW_METHODS),
-    notification fix (MIUI_SERVICES_REPLACE_PATCHES) and the port vibrator
-    rule (SERVICES_VIBRATOR_REPLACE_PATCHES) — DSV is disable-signature-
+    notification fix (MIUI_SERVICES_REPLACE_PATCHES) — DSV is disable-signature-
     verification only."""
     if dsv == "yes":
         return (FRAMEWORK_METHOD_PATCHES, FRAMEWORK_INSERT_PATCHES,
@@ -4098,42 +4064,6 @@ def patch_device_features(build_root: Path, aod_fullscreen: str) -> None:
         print(f"  {DEVICE_FEATURES_XML}: {entry}")
     if not log:
         print(f"  {DEVICE_FEATURES_XML}: already patched, no changes")
-    print()
-
-
-def apply_vibrator_fix(stock_root: Path) -> None:
-    """hos3->hos4 vibrator fix on the unpacked stock tree (port mode only —
-    odm exists only in stock): /vibratorfeature -> /default in the vintf
-    manifest XML, and the same replacement (NUL-padded to equal length) in
-    the hw service binary. Missing sources only warn; a binary without the
-    pattern is left alone (already patched or firmware differs)."""
-    print("=== Applying vibrator fix (hos3->hos4) ===")
-    manifest = stock_root / VIBRATOR_XML
-    if not manifest.is_file():
-        print(f"  [missing, skip] {VIBRATOR_XML}")
-    else:
-        text = manifest.read_text()
-        count = text.count(VIBRATOR_XML_OLD)
-        if not count:
-            print(f"  [warn] no {VIBRATOR_XML_OLD} in {VIBRATOR_XML}, skip")
-        else:
-            manifest.write_text(text.replace(VIBRATOR_XML_OLD, VIBRATOR_XML_NEW))
-            print(f"  {VIBRATOR_XML}: {count}x {VIBRATOR_XML_OLD} -> {VIBRATOR_XML_NEW}")
-    service = stock_root / VIBRATOR_BIN
-    if not service.is_file():
-        print(f"  [missing, skip] {VIBRATOR_BIN}")
-    else:
-        data = bytearray(service.read_bytes())
-        count = data.count(VIBRATOR_BIN_OLD)
-        if count == 1:
-            padded = VIBRATOR_BIN_NEW + b"\x00" * (len(VIBRATOR_BIN_OLD) - len(VIBRATOR_BIN_NEW))
-            service.write_bytes(data.replace(VIBRATOR_BIN_OLD, padded))
-            print(f"  {VIBRATOR_BIN}: patched 1 occurrence (NUL-padded, size kept)")
-        elif not count:
-            print(f"  [warn] pattern absent in {VIBRATOR_BIN} "
-                  f"(already patched or firmware differs), skip")
-        else:
-            print(f"  [warn] {count}x pattern in {VIBRATOR_BIN} (expected 1), skip")
     print()
 
 
@@ -7421,8 +7351,8 @@ def main() -> None:
         choices=["yes", "no"],
         default="yes",
         help="Apply DSV (disable signature verification) smali patching; "
-             "functional smali fixes (secure-flag bypass, notifications, "
-             "vibrator) always apply (default: yes)",
+             "functional smali fixes (secure-flag bypass, notifications) "
+             "always apply (default: yes)",
     )
     parser.add_argument(
         "--decrypt-data",
@@ -7611,12 +7541,17 @@ def main() -> None:
     # ro.*.build.fingerprint in both unpacked trees. Port trees ship mixed
     # identities (chagall/missi HOS4 + duchamp HOS3/HOS4); DroidGuard rejects
     # that mismatch, so all partitions must agree. On fenrir the exact
-    # ro.build.fingerprint is additionally ensured when absent.
-    apply_fingerprint([UNPACKED_PORT_DIR, UNPACKED_STOCK_DIR],
-                      DEVICES[args.device]["fingerprint"])
-    if args.variant == "fenrir":
-        ensure_build_fingerprint(patch_root / SYSTEM_BUILD_PROP,
-                                 DEVICES[args.device]["fingerprint"])
+    # ro.build.fingerprint is additionally ensured when absent. Port mode
+    # only: a mod build already carries the stock device identity, so the
+    # fingerprint is left untouched there.
+    if args.mode == "port":
+        apply_fingerprint([UNPACKED_PORT_DIR, UNPACKED_STOCK_DIR],
+                          DEVICES[args.device]["fingerprint"])
+        if args.variant == "fenrir":
+            ensure_build_fingerprint(patch_root / SYSTEM_BUILD_PROP,
+                                     DEVICES[args.device]["fingerprint"])
+    else:
+        print("Fingerprint stamping skipped (--mode mod, stock identity kept).\n")
 
     # Step 4c5: device_features overlay (committed duchamp/duchamp.xml over
     # the donor copy) + patch (AOD/doze/display/fps tweaks, fullscreen flag
@@ -7639,13 +7574,6 @@ def main() -> None:
     # trigger path already supports it on CN), plus the Settings UI gate in
     # the smali step below.
     apply_power_button_gemini(patch_root)
-
-    # Step 4c6: hos3->hos4 vibrator fix on the stock tree (vintf XML + hw
-    # service binary; odm exists only in stock). Port mode only, not
-    # dsv-gated (functional port fix, not signature disabling). The
-    # services.jar half rides the smali step below.
-    if args.mode == "port":
-        apply_vibrator_fix(UNPACKED_STOCK_DIR)
 
     # Step 4d: Debloat the unpacked trees + patch vendor fstab (AVB off, rw).
     # Port mode: DEBLOAT onto the port tree, STOCK_DEBLOAT onto the stock
@@ -7681,15 +7609,13 @@ def main() -> None:
 
     # Steps 4e-4g: jar smali patching. --dsv gates ONLY the
     # signature-verification lists (DSV = disable signature verification);
-    # functional fixes always apply: secure-flag bypass, IS_MIUI
-    # notifications, and (port mode) the vibrator rule. Port-only rules are
-    # empty in mod mode.
+    # functional fixes always apply: secure-flag bypass and IS_MIUI
+    # notifications.
     fw_methods, fw_inserts, miui_methods, svc_methods = \
         signature_patch_lists(args.dsv)
     if args.dsv != "yes":
         print("DSV (disable signature verification) skipped (--dsv no); "
               "functional smali fixes still apply.\n")
-    vibrator_replace = SERVICES_VIBRATOR_REPLACE_PATCHES if args.mode == "port" else []
     # Danda PIF is disabled (see the commented apply_danda_pif call above).
     # Re-enable by restoring pif_enabled = args.variant == "fenrir".
     pif_enabled = False
@@ -7757,8 +7683,7 @@ def main() -> None:
     )
     # Step 4g: Smali-patch services.jar (signature checks -> XdConfig/void
     # when DSV, always: secure-flag bypass incl. brand-new
-    # isBypassSecureFlag + port vibrator rule + voice_interaction_service
-    # boot-keep fix).
+    # isBypassSecureFlag + voice_interaction_service boot-keep fix).
     # NOTE: services.jar lives in system/system (AOSP location), NOT in
     # system_ext like miui-services.jar (proven by CI: absent under system_ext).
     # Voice-interaction boot keep: CN only per request (global launches keep
@@ -7774,8 +7699,8 @@ def main() -> None:
         start_patches=SERVICES_START_PATCHES,
         new_method_patches=SERVICES_NEW_METHODS,
         # Keep voice_interaction_service across boot (the ROM clears it while
-        # the user is still locked) + port vibrator.
-        replace_patches=(vibrator_replace + voice_keep) or None,
+        # the user is still locked).
+        replace_patches=voice_keep or None,
     )
 
     # Step 4g2: Smali-patch APKs (extended keyboard). Always, both modes;
