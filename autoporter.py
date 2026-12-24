@@ -122,7 +122,7 @@ def fetch_template_release(device: str, variant: str) -> Path:
 # Download URLs
 STOCK_URL_DUCHAMP = (
     "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/"
-    "OS4.0.1.0.XNLCNXM/duchamp-ota_full-OS4.0.1.0.XNLCNXM-user-17.0-615c5c10a4.zip"
+    "OS4.0.1.0.XNLEUXM/duchamp_eea_global-ota_full-OS4.0.1.0.XNLEUXM-user-17.0-928b96ae80.zip"
 )
 PORT_URL = (
     "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/"
